@@ -1,36 +1,91 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Agent Finance — CAC 40
 
-## Getting Started
+Agent IA conversationnel qui répond à des questions sur les actions du CAC 40 : cours actuel
+(différé d'environ 15 minutes), ouverture/clôture d'un jour, évolution sur une période, comparaisons.
 
-First, run the development server:
+| Rôle | Outil |
+|---|---|
+| App (UI + API) | Next.js 16 (App Router), TypeScript strict, Tailwind CSS 4 |
+| Hébergement | Vercel (Hobby), déploiement automatique à chaque push sur `main` |
+| Base de données | Supabase (Postgres), migrations SQL dans `supabase/migrations` |
+| Agent IA | Vercel AI SDK + Claude (`ANTHROPIC_MODEL`) |
+| Données boursières | EODHD (offre gratuite : ~20 appels/jour, 1 an d'historique) |
+| Tests | Vitest |
+
+## Prérequis
+
+- Node.js 24 (`node -v`)
+- npm 11
+- Un projet Supabase (région eu-central-1), une clé EODHD et une clé Anthropic
+
+Le CLI Supabase est installé comme dépendance du projet : on l'appelle avec `npx supabase …`.
+Le Vercel CLI n'est **pas** utilisé.
+
+## Démarrage
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # puis remplir les valeurs (voir commentaires du fichier)
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`.env.local` est ignoré par Git : aucun secret ne doit être commité.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Commandes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Commande | Rôle |
+|---|---|
+| `npm run dev` | Serveur de développement |
+| `npm run build` | Build de production (à vérifier avant chaque push) |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Vérification TypeScript (`tsc --noEmit`) |
+| `npm test` | Tests Vitest (une passe) |
+| `npm run test:watch` | Tests Vitest en continu |
+| `npm run check` | lint + typecheck + tests |
 
-## Learn More
+### Tests et quota EODHD
 
-To learn more about Next.js, take a look at the following resources:
+Les tests n'appellent **jamais** une vraie API : `src/test/setup.ts` remplace `fetch` par une
+fonction qui lève une erreur et vide les clés d'API. Un test qui a besoin de réponses réseau
+installe son propre faux `fetch` (`vi.stubGlobal("fetch", …)`) ou utilise le faux fournisseur
+de données. Les scripts qui consomment de vrais appels EODHD affichent le coût prévu et demandent
+une confirmation (`--yes` pour passer outre).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Supabase
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+On travaille directement sur le projet Supabase distant (pas de base locale, Docker non requis).
 
-## Deploy on Vercel
+```bash
+npx supabase login                         # ouvre le navigateur une fois
+npx supabase link --project-ref <REF>      # REF : Project Settings → General → Project ID
+npx supabase db push                       # applique les migrations de supabase/migrations
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Chaque migration est relue avant d'être poussée.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Déploiement
+
+Le projet Vercel est relié au dépôt GitHub depuis le tableau de bord Vercel : chaque push sur `main`
+déclenche un déploiement. Les variables d'environnement de production se saisissent dans
+Vercel → Settings → Environment Variables (mêmes noms que `.env.example`).
+
+## Arborescence
+
+```
+src/
+  app/            pages et routes API (Next.js App Router)
+  lib/market/     fournisseur de données (EODHD), calendrier Euronext, cache, budget
+  lib/db/         client Supabase serveur et accès aux tables
+  lib/agent/      outils, prompt système et modèle de l'agent
+  test/           configuration commune des tests
+scripts/          scripts en ligne de commande (solde EODHD, backfill, chat en terminal)
+supabase/         configuration et migrations SQL
+```
+
+## Notes techniques
+
+- **Cache Components** : Next.js 16.5 active `cacheComponents` par défaut (`next.config.ts`).
+  Avec ce mode, les routes API n'acceptent plus les exports `runtime`, `dynamic` ni `revalidate`.
+  Les routes du projet (`/api/chat`, cron) lisent la requête et restent donc dynamiques.
+- La documentation de Next.js correspondant à la version installée est disponible dans
+  `node_modules/next/dist/docs`.
