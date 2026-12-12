@@ -58,10 +58,24 @@ On travaille directement sur le projet Supabase distant (pas de base locale, Doc
 ```bash
 npx supabase login                         # ouvre le navigateur une fois
 npx supabase link --project-ref <REF>      # REF : Project Settings → General → Project ID
-npx supabase db push                       # applique les migrations de supabase/migrations
+npm run db:push                            # applique les migrations (demande confirmation)
+npm run db:types                           # régénère src/lib/db/database.types.ts
+npm run db:check                           # contrôle la base en lecture seule (0 appel EODHD)
 ```
 
-Chaque migration est relue avant d'être poussée.
+Chaque migration est relue avant d'être poussée. Avec le CLI Supabase 3, `db push` et
+`gen types` visent la base locale par défaut : les scripts npm ajoutent `--remote`.
+
+Tables : `securities` (40 valeurs du CAC 40 + alias), `daily_prices`, `quotes_cache`, `api_usage`.
+La RLS est activée sans politique et seuls les droits de `service_role` sont conservés :
+la base n'est accessible qu'au serveur, avec la clé secrète.
+
+- `src/lib/db/client.ts` → `getDb()` pour l'application (protégé par `server-only`) ;
+- `src/lib/db/create-service-client.ts` → `createServiceClient()` pour les scripts et les tests.
+
+Dans `.env.local`, `NEXT_PUBLIC_SUPABASE_URL` est l'URL du projet
+(`https://<REF>.supabase.co`) et `SUPABASE_SERVICE_ROLE_KEY` la clé secrète `sb_secret_…`
+(Project Settings → API Keys).
 
 ## Déploiement
 
