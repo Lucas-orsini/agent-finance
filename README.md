@@ -51,6 +51,27 @@ installe son propre faux `fetch` (`vi.stubGlobal("fetch", …)`) ou utilise le f
 de données. Les scripts qui consomment de vrais appels EODHD affichent le coût prévu et demandent
 une confirmation (`--yes` pour passer outre).
 
+## EODHD
+
+| Commande | Coût | Rôle |
+|---|---|---|
+| `npm run eodhd:balance` | 0 appel | Solde du jour (`/api/user`) et journal local `api_usage` |
+| `npm run backfill -- --dry-run` | 0 appel | Plan et coût prévu du chargement de l'historique |
+| `npm run backfill` | 1 appel par valeur | Charge `HISTORY_MAX_DAYS` jours d'historique dans `daily_prices` (confirmation demandée) |
+
+Options du backfill : `--tickers MC.PA,OR.PA` (sous-ensemble), `--force` (recharger les valeurs
+déjà chargées), `--yes` (sans question). Une relance reprend là où le chargement s'est arrêté :
+les valeurs déjà chargées sont ignorées (0 appel).
+
+Règles de facturation EODHD : 1 appel par ticker pour les cours (même groupés), 1 appel par
+requête d'historique (404 compris), `/api/user` gratuit. Le quota du jour est consommé en
+premier, puis le bonus (`extraLimit`). Le compteur est remis à zéro au premier appel après
+minuit GMT.
+
+Budget (`src/lib/market/budget.ts`) : avant chaque appel payant, le compteur réel est lu sur
+`/api/user` et le journal `api_usage` est aligné (jamais à la baisse). L'agent se limite à
+`EODHD_DAILY_LIMIT` et ne touche pas au bonus ; seul le backfill peut l'utiliser.
+
 ## Supabase
 
 On travaille directement sur le projet Supabase distant (pas de base locale, Docker non requis).

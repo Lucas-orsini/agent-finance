@@ -16,7 +16,9 @@
     "check": "npm run lint && npm run typecheck && npm run test",
     "db:push": "supabase db push --remote",
     "db:types": "supabase gen types --remote --lang typescript --schema public > src/lib/db/database.types.ts",
-    "db:check": "node --env-file=.env.local --import tsx scripts/db-check.ts"
+    "db:check": "node --env-file=.env.local --import tsx scripts/db-check.ts",
+    "eodhd:balance": "node --env-file=.env.local --import tsx scripts/eodhd-balance.ts",
+    "backfill": "node --env-file=.env.local --import tsx scripts/backfill.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
